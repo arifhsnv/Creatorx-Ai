@@ -1,0 +1,87 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("SUPABASE_SERVICE_ROLE_KEY") 
+}
+
+model Profile {
+  id             String   @id @default(uuid())
+  email          String   @unique
+  fullName       String
+  timezone       String
+  marketingOptIn Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  appEvents      AppEvent[]
+  emailJourney   EmailJourneyState?
+  emailQueue     EmailQueue[]
+  emailEvents    EmailEvent[]
+  emailSuppression EmailSuppression?
+}
+
+model AppEvent {
+  id         String   @id @default(uuid())
+  user       Profile  @relation(fields: [userId], references: [id])
+  userId     String
+  type       String
+  meta       Json     @default("{}")
+  occurredAt DateTime @default(now())
+}
+
+model EmailTemplate {
+  key       String   @id
+  subject   String
+  html      String
+  updatedAt DateTime @default(now())
+  emailQueue EmailQueue[]
+}
+
+enum EmailStatus {
+  pending
+  sending
+  sent
+  failed
+  canceled
+}
+
+model EmailQueue {
+  id         String      @id @default(uuid())
+  user       Profile     @relation(fields: [userId], references: [id])
+  userId     String
+  template   EmailTemplate @relation(fields: [templateKey], references: [key])
+  templateKey String
+  variant    String?
+  payload    Json        @default("{}")
+  sendAfter  DateTime
+  status     EmailStatus @default(pending)
+  attempts   Int         @default(0)
+  createdAt  DateTime    @default(now())
+}
+
+model EmailEvent {
+  id         String   @id @default(uuid())
+  user       Profile  @relation(fields: [userId], references: [id])
+  userId     String
+  providerId String?
+  type       String
+  meta       Json     @default("{}")
+  createdAt  DateTime @default(now())
+}
+
+model EmailSuppression {
+  user       Profile @relation(fields: [userId], references: [id])
+  userId     String  @id
+  reason     String
+  createdAt  DateTime @default(now())
+}
+
+model EmailJourneyState {
+  user       Profile @relation(fields: [userId], references: [id])
+  userId     String  @id
+  journeyKey String
+  stepNo     Int     @default(0)
+  lastAdvancedAt DateTime @default(now())
+  data       Json    @default("{}")
+}
